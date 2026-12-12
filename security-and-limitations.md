@@ -1,57 +1,69 @@
-# Security, Accuracy and Limitations
+# Security and Limitations
 
-## ⚠️ Unauthenticated webhooks (important)
+## Scope and status
 
-Four webhooks exist and **none has authentication configured**. They differ in what they allow.
+This document records security observations from the historical project design and workflow exports inspected during development.
 
-### 1. Supervisor webhook: `POST /webhook/supervisor` (workflow `04-supervisor`)
+The workflow JSON exports and SQL implementation files are intentionally excluded from this repository. No current deployment, active endpoint, database or third-party integration is asserted.
 
-The intended public entry point. Messages pass through classification, the second-AI review, the audit log, escalation, usage metering and memory. Without authentication, anyone who has the URL can submit messages, which can create `usage_events`, tickets, quotes and escalations for the customer id they send, and consume your LLM and Stripe-meter calls. **Add authentication** (for example Header Auth on the Webhook node) or place it behind an authenticated gateway before public use.
+## Historical webhook exposure
 
-### 2. Specialist test webhooks: workflows `03`, `05`, `07`
+Earlier workflow exports documented five unauthenticated webhook entry points:
 
-| Webhook | Workflow |
+| Historical endpoint | Purpose |
 |---|---|
-| `POST /webhook/sales-agent-test` | `03-sales-agent` |
-| `POST /webhook/support-agent-test` | `05-support-agent` |
-| `POST /webhook/billing-agent-test` | `07-billing-agent` |
+| `POST /webhook/supervisor` | Main customer request entry point |
+| `POST /webhook/sales-agent-test` | Direct Sales specialist test |
+| `POST /webhook/support-agent-test` | Direct Support specialist test |
+| `POST /webhook/billing-agent-test` | Direct Billing specialist test |
+| `POST /webhook/product-ingest` | Product catalogue ingestion |
 
-These call one specialist directly and **bypass the Supervisor**. That means: no second-AI review of the answer, no `supervisor_audit_log` row, no escalation path, no usage metering and no memory. They accept any customer UUID in the request, so a caller who knows or guesses a UUID could ask for that customer's orders (support) or Stripe billing data (billing). The specialists also still perform their own writes: draft quotes (sales) and support tickets (support, billing).
+These are historical endpoint paths, not verified current URLs.
 
-**They must be removed or protected before public exposure.**
+### Risks identified
 
-- Recommended: after testing, delete the node `Webhook - Test Sales Agent`, `Webhook - Test Support Agent` and `Webhook - Test Billing Agent` from `03`, `05` and `07`. The Supervisor does not use these nodes; it calls the specialists through *Execute Workflow*, so the system keeps working.
-- Alternative: enable authentication on each of those Webhook nodes.
-- A workflow that is *activated* in n8n exposes its production webhook URL. Keep these workflows inactive until protected, or use n8n's test URLs only while developing.
+- **No webhook authentication:** The historical configuration did not document an authentication mechanism for these entry points.
+- **Supervisor bypass:** Direct specialist test endpoints could bypass the Supervisor's classification and review process.
+- **Customer record access:** Specialist workflows accepted customer identifiers. The documented design intended customer-scoped queries, but UUID validation alone is not authentication or authorization.
+- **Product ingestion:** The product-ingestion endpoint was documented as able to upsert product records without a documented caller-authentication layer.
+- **Write operations:** Sales and Support designs included database writes for quotes and support tickets.
 
-This repository's workflow exports are set to `active: false`.
+These findings describe the historical exported configuration. They do not establish whether any endpoint remains active or reachable.
 
-### 3. Test-only hook inside the Supervisor
+## Other documented limitations
 
-`04-supervisor` accepts an optional `test_mode` value (`corrupt_first_attempt`, `corrupt_all`) that appends a fake discount line to specialist answers to demonstrate the reviewer. It is inactive unless sent. Remove the nodes `Test Hook 1 (test only)` and `Test Hook 2 (test only)` for production.
+- No complete refund policy or automated refund execution was implemented in the documented design.
+- Billing operations were intended to be read-only.
+- Historical notes identified hard-coded specialist workflow IDs.
+- Duplicate quote creation required additional safeguards.
+- The system was not documented as load-tested or production-ready.
+- Customer memory and usage-event behavior did not have complete retained test evidence.
+- The database design was reconstructed from project documentation and workflow behavior, not exported from a verified live database.
+- No complete SQL implementation is distributed in this repository.
 
-## Language note
+## Credentials and customer data
 
-A few fallback messages in the workflows are written in **Bengali** (each follows an English sentence): `03-sales-agent` (`Output - No Product Data`), `05-support-agent` (`Parse & Decide`, the order-number request), `07-billing-agent` (`Output - No Billing Account`), `04-supervisor` (`Prepare Escalation`, the hand-off message). They were intentionally left unchanged. The LLM-written answers follow the customer's language.
+The public repository should not contain API keys, passwords, access tokens, live customer records or private integration credentials.
 
-## What was sanitized in this repository
+The current repository preserves illustrative examples and documentation. Placeholder values such as `cust_001` are not real customer identifiers.
 
-The Supabase project URL, n8n credential IDs, the n8n instance ID, workflow IDs, version IDs and webhook IDs were replaced or removed. All workflows are exported with `active: false`. No API keys, tokens or passwords were present in the exports; credentials are referenced through n8n credential objects. No customer data or database dump is included.
+## Historical test-mode behavior
 
-## Do not commit
+The original Supervisor design documented a `test_mode` mechanism for injecting deliberately incorrect claims into specialist responses so that the review mechanism could be demonstrated.
 
-API keys, Supabase service-role keys, Stripe secret keys, real customer data, or real exports from your own instance without scanning them first.
+This is retained as historical design information only. The workflow implementation is not distributed here.
 
-## Implemented, documented, recorded as tested
+## Production requirements
 
-| Status | Meaning | Items |
-|---|---|---|
-| Implemented | Present in the workflow JSON files | Everything in the README's "What is implemented" table |
-| Recorded as tested | The author's written test notes; no logs or screenshots are included | Product question, quote (5 units), refund request, subscription cancel request, human hand-off, self-critique with `test_mode` |
-| Implemented, no test record | Present, but no test notes exist | Long-term memory, usage and Stripe meter events, specialist failure isolation |
-| Not implemented | Absent | Webhook authentication, refund policy or refund execution, subscription changes or invoice sending, quote duplicate protection, load testing, foreign keys and row-level security in the documented schema |
-| Illustrative only | Not real data or screenshots | Sample product and requests in `examples/`; diagrams and the carousel workflow maps |
+A future implementation based on this architecture would require, at minimum:
 
-## Limitations
+1. Authentication and authorization for every external webhook.
+2. Server-side customer identity verification and strict tenant isolation.
+3. Input validation and rate limiting.
+4. Least-privilege database credentials and reviewed row-level security policies.
+5. Idempotency and duplicate-write protection.
+6. Secure secrets management and audit logging.
+7. Explicit human approval for sensitive billing or refund operations.
+8. Integration, security and load testing before any production use.
 
-See the README Limitations section. In addition, `database/schema.sql` is reconstructed from documentation and has no foreign keys, indexes or row-level security.
+This list is a set of recommendations, not a claim that these controls exist in the historical project.

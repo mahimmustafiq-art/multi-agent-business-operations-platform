@@ -1,17 +1,20 @@
-# RAG and Knowledge Retrieval
+# RAG and Knowledge Retrieval (Historical Design)
 
-Two retrieval uses, both with Mistral `mistral-embed` (1024 dimensions) and pgvector cosine distance.
+The project documented two retrieval use cases based on Mistral `mistral-embed`, 1024-dimensional embeddings and pgvector cosine-distance search.
 
-## Product knowledge (Sales agent)
+## Product knowledge (Sales)
 
-- **Ingestion** (`02-product-ingestion`): each product's text (name, category, description, specs) is embedded and upserted into `products.embedding` by SKU.
-- **Retrieval**: the customer message is embedded and `match_products(query_embedding, match_count := 5)` returns the closest products with `similarity`.
-- **Grounding**: only those records go into the prompt. The reviewer later checks the answer against the same records (`data.evidence`).
+- **Ingestion:** Product text, including name, category, description and specifications, was embedded and associated with product records by SKU.
+- **Retrieval:** The customer message was embedded and the documented `match_products` function returned up to five similar products with similarity scores.
+- **Grounding:** Retrieved product records were used as the source of product facts in the Sales prompt. The reviewer was also intended to compare the answer against the retrieved evidence.
 
 ## Customer memory (Supervisor)
 
-- After each interaction a short summary is embedded and stored in `customer_memory`.
-- On a new message `match_customer_memory(query_embedding, p_customer_id, match_count := 5)` returns that customer's closest memories. The function filters by `customer_id`, so one customer's memory cannot be returned for another.
-- Memory is background context only. It is never accepted as a source for prices, stock, order status or billing facts.
+- **Storage:** A short interaction summary was embedded and stored as customer memory.
+- **Retrieval:** The documented `match_customer_memory` function returned up to five similar memories for the relevant customer.
+- **Isolation intent:** The documented function filtered by customer ID to prevent one customer's memory from being returned for another.
+- **Usage boundary:** Memory was background context only, never an authoritative source for prices, stock, order status or billing facts.
 
-SQL: [../database/functions.sql](../database/functions.sql)
+## Reproduction status
+
+The SQL functions and workflow exports are intentionally excluded from this repository. Function names and behavior above are retained as historical architecture documentation; they are not executable resources supplied here.

@@ -1,22 +1,26 @@
-# Support Agent (`05-support-agent`)
+# Support Agent (Historical Design)
 
-Triggers: *Execute Workflow* and `POST /webhook/support-agent-test`.
+The Support specialist was designed to handle order questions, complaints, refund requests and human handoffs. It was documented as callable by the Supervisor and through a separate test webhook. The workflow export is not included in this repository.
 
-## Data access
+## Historical data-access design
 
-Reads only the customer's own orders. If the message contains an order number (`ORD-` plus digits) it fetches that order; otherwise the latest 5 orders.
+The documented behavior limited order lookups to the customer's own records. If a message contained an order number matching `ORD-` followed by digits, the workflow looked up that order; otherwise, it retrieved the customer's latest five orders.
 
 ## Request types
 
-`order_status`, `complaint`, `refund_request`, `human_handoff`, `general`.
+`order_status`, `complaint`, `refund_request`, `human_handoff` and `general`.
 
-## Rules enforced
+## Documented business rules
 
-- Never invents order status, tracking numbers, delivery dates or refund status.
-- No refund policy is configured: the agent never approves, denies, promises or estimates a refund. It only says the request is recorded and passed to the team.
-- A `refund_request` is accepted only if the named order exists in the customer's data; otherwise it asks for the order number.
-- Complaints get an empathetic answer, no compensation promise, and are recorded.
+- Do not invent order status, tracking numbers, delivery dates or refund status.
+- No refund policy was configured. The agent was not to approve, deny, promise or estimate refunds.
+- A refund request required an order belonging to the customer; otherwise, the customer was asked for the order number.
+- Complaints received an empathetic response without compensation promises and were recorded for follow-up.
 
-## Tickets
+## Ticket handling
 
-Complaints, refund requests and handoffs create a `support_tickets` row (`pending_human_review` for refunds, `open` otherwise). Before inserting, the workflow looks for an existing open ticket of the same customer, type and order and reuses it, so duplicates are not created. The reply includes a short reference code derived from the ticket id.
+The historical design created `support_tickets` records for complaints, refund requests and handoffs. Refund tickets used `pending_human_review`; other ticket types used `open`.
+
+Before creating a ticket, the workflow was documented as checking for an existing open ticket with the same customer, type and order, reusing it to avoid duplicates. Responses included a short reference derived from the ticket ID.
+
+This is historical design documentation, not a description of a currently deployed support service.

@@ -1,17 +1,25 @@
-# Stripe Integration
+# Stripe Integration (Historical Design)
 
-Use **test mode**. Stripe credentials are n8n credentials; no key is stored in the workflows.
+The project documented a Stripe integration intended to use Stripe test mode. Credentials were described as being stored in n8n credentials rather than embedded in workflow definitions.
 
-## One-time setup (`06-stripe-setup-run-once`)
+The relevant workflow exports and SQL implementation are intentionally not distributed in this repository. The following describes the historical integration design, not a currently connected Stripe account.
 
-Creates, in order: a billing meter (`display_name` "AI Requests", `event_name` `ai_request`, aggregation `sum`, customer mapped by `stripe_customer_id`), a product, a metered monthly price (USD, 5 cents per request, lookup key `ai_request_usage_monthly`), then for each Supabase customer without a Stripe id: a Stripe customer (placeholder email `<external_id>@example.com`) and a subscription with `collection_method: send_invoice`, due in 30 days. IDs are written back to `customers`. Each step uses an idempotency key.
+## Historical billing setup
 
-## Usage reporting (Supervisor)
+A one-time setup workflow was documented as creating:
 
-Each approved answer inserts a `usage_events` row (`ai_request`, quantity 1), then sends a Stripe meter event whose `identifier` is the usage event id, and marks the row `stripe_reported`. Escalated answers are not counted. Usage can take a few minutes to appear in Stripe.
+1. An AI Requests billing meter using the `ai_request` event and sum aggregation, mapped to customers through `stripe_customer_id`.
+2. A product and metered monthly USD price of five cents per request, with lookup key `ai_request_usage_monthly`.
+3. Stripe customers and subscriptions for Supabase customers without an existing Stripe ID.
 
-## Lookups (Billing agent)
+The documented subscription collection method was `send_invoice`, with payment due in 30 days. Created Stripe IDs were written back to customer records. Idempotency keys were described for setup steps.
 
-Read-only: subscription, meter usage summary, invoices, upcoming-invoice preview. No write actions exist.
+## Usage reporting design
 
-Customers added later need their Stripe customer and subscription created by re-running the customer part of workflow 06.
+The Supervisor design documented recording one `ai_request` usage event for each approved answer, sending a Stripe meter event identified by the usage-event ID, and marking the record as reported. Escalated answers were not counted. The notes indicated that usage could take several minutes to appear in Stripe.
+
+## Billing lookups
+
+The Billing specialist was documented as reading subscription information, meter usage, recent invoices and an upcoming-invoice preview. It was not designed to modify subscriptions, send invoices, apply credits or issue refunds.
+
+No current Stripe configuration, credentials, live subscription or working integration is included or claimed by this repository.
