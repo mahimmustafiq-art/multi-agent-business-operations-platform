@@ -1,23 +1,29 @@
-# Billing Agent (`07-billing-agent`)
+# Billing Agent (Historical Design)
 
-Triggers: *Execute Workflow* and `POST /webhook/billing-agent-test`.
+The Billing specialist was designed for read-only billing queries using Stripe. It was documented as callable by the Supervisor and through a separate test webhook. The workflow export is not included in this repository.
 
-## Data access (Stripe, read-only)
+## Historical data access
 
-Requires `stripe_customer_id` on the customer. Without it, the agent declines to share billing data. Otherwise it reads:
+The documented design required a `stripe_customer_id` on the customer record. Without one, the agent was to decline to disclose billing information.
 
-- the subscription (status, plan, unit price, period, cancel-at-period-end)
-- the `ai_request` meter and its usage summary for the current period
-- the 5 most recent invoices
-- the upcoming-invoice preview
+For a mapped customer, the design described reading:
 
-Every Stripe object is checked to belong to the same customer before it is used. Values that cannot be read are marked `NOT AVAILABLE`.
+- Subscription status, plan, unit price, billing period and cancel-at-period-end status.
+- The `ai_request` meter and current-period usage summary.
+- The five most recent invoices.
+- An upcoming-invoice preview.
+
+Stripe objects were to be checked against the same customer before their data was used. Unavailable values were represented as `NOT AVAILABLE`.
 
 ## Request types
 
-`usage_lookup`, `invoice_lookup`, `subscription_lookup`, `subscription_change`, `invoice_request`, `human_handoff`, `general`.
+`usage_lookup`, `invoice_lookup`, `subscription_lookup`, `subscription_change`, `invoice_request`, `human_handoff` and `general`.
 
-## Rules enforced
+## Documented business rules
 
-- Never invents usage, amounts, invoice numbers, status or any billing fact; quotes numbers exactly as read.
-- Cannot change subscriptions, cancel plans, send invoices, apply credits or refunds. Such requests become `support_tickets` for human review (duplicates are detected and reused).
+- Do not invent usage, amounts, invoice numbers, statuses or other billing facts.
+- Quote numeric values exactly as returned by Stripe.
+- Do not change subscriptions, cancel plans, send invoices, apply credits or issue refunds.
+- Requests requiring billing changes were to be recorded for human review.
+
+This describes the historical design only. No live Stripe connection or currently operating billing workflow is asserted.

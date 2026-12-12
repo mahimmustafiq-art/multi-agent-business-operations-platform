@@ -1,46 +1,40 @@
-# Setup and Configuration
+# Setup Notes and Reproduction Status
 
-You need accounts for n8n (cloud or self-hosted), Supabase, Groq, Mistral and Stripe (test mode). Free tiers or trials may have limits; check each provider.
+## Important notice
 
-## 1. Supabase
+This repository is a historical portfolio record, not a runnable deployment package.
 
-1. Create a project and enable pgvector: `create extension if not exists vector;`
-2. In the SQL editor run `database/schema.sql`, then `database/functions.sql`.
+The original workflow JSON exports and SQL implementation files have intentionally been removed from the public repository. As a result, the original system cannot be recreated or deployed from the contents of this repository alone.
 
-## 2. n8n credentials
+## Historical technology requirements
 
-Create four credentials in n8n (never paste keys into workflow JSON):
+The original project design referenced:
 
-| n8n credential type | Used for |
-|---|---|
-| Supabase API | all database calls |
-| Groq API | LLM calls |
-| Mistral Cloud API | embeddings |
-| Stripe API | billing (test mode secret key) |
+- n8n for workflow orchestration.
+- Supabase with PostgreSQL and pgvector.
+- Groq for runtime LLM requests.
+- Mistral `mistral-embed` for vector embeddings.
+- Stripe test mode for metered billing demonstrations.
 
-See `.env.example` for what each one needs.
+This list documents the historical stack. It is not a set of currently configured services.
 
-## 3. Import workflows
+## What is not included
 
-Import in this order: `02-product-ingestion`, `03-sales-agent`, `05-support-agent`, `07-billing-agent`, then `04-supervisor`. Run `06-stripe-setup-run-once` once. Do not import the `01-...ARCHIVED` file.
+The repository does not provide:
 
-After import, in **every** workflow:
+- n8n workflow JSON exports.
+- SQL scripts for table or function creation.
+- A verified live database schema.
+- API credentials or environment configuration.
+- A deployable application package.
+- Verified active webhook URLs.
 
-- Open each credential field shown in red and select your credential (the exports contain the placeholder `YOUR_CREDENTIAL_ID`).
-- In the `Config` node set `supabase_url` to your project URL (the export contains `https://YOUR-PROJECT-REF.supabase.co`).
+## Reproduction status
 
-In `04-supervisor`, open the code nodes `Prepare Specialist Call 1` and `Prepare Specialist Call 2` and replace `YOUR_SALES_AGENT_WORKFLOW_ID`, `YOUR_SUPPORT_AGENT_WORKFLOW_ID` and `YOUR_BILLING_AGENT_WORKFLOW_ID` with the IDs of your imported workflows (the ID is in each workflow's URL).
+The Markdown files describe the original architecture, data model, specialist responsibilities, retrieval approach and integration design. They are reference documentation only.
 
-## 4. Stripe
+The sample product-ingestion JSON is illustrative and does not create or update any database record by itself.
 
-Follow [stripe-integration.md](stripe-integration.md). Make sure customers exist before running workflow 06.
+To build a new implementation, the architecture and security requirements would need to be reviewed and the workflows, SQL, credentials, authorization controls and tests developed independently.
 
-## 5. Add products
-
-`POST /webhook/product-ingest` with a body like `examples/sample-product-ingest.json`.
-
-## 6. Activate and test
-
-Activate `03`, `05`, `07`, then `04`. Call `POST https://<your-n8n>/webhook/supervisor` (see `examples/requests.md`).
-
-Webhooks have no authentication. Add one before exposing them to the internet.
+No claim is made that following this document will deploy the historical system.
